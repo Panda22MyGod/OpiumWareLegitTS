@@ -1,0 +1,1079 @@
+local repo = "https://raw.githubusercontent.com/deividcomsono/Obsidian/main/"
+local Library = loadstring(game:HttpGet(repo .. "Library.lua"))()
+local ThemeManager = loadstring(game:HttpGet(repo .. "addons/ThemeManager.lua"))()
+local SaveManager = loadstring(game:HttpGet(repo .. "addons/SaveManager.lua"))()
+
+local Options = Library.Options
+local Toggles = Library.Toggles
+
+Library.ForceCheckbox = false
+Library.ShowToggleFrameInKeybinds = true
+
+local OpiumWare = {
+    DiscordUser = "panda22",
+    DiscordID = 123,
+    Private = true,
+    Dev = false,
+    Version = "",
+    Title = 'OpiumWare Legit',
+    ShortName = '',
+    FullName = 'OpiumWare',
+    FFA = false
+}
+
+local Window = Library:CreateWindow({
+    Title = string.format(
+        OpiumWare.Title,
+        OpiumWare.Version,
+        OpiumWare.FullName
+    ),
+    Center = true,
+    AutoShow = true,
+    Icon = 95816097006870,
+    ShowCustomCursor = true,
+})
+
+local workspace = game:GetService("Workspace")
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Lighting = game:GetService("Lighting")
+local UserInputService = game:GetService("UserInputService")
+local HttpService = game:GetService("HttpService")
+local GuiInset = game:GetService("GuiService"):GetGuiInset()
+local LocalPlayer = Players.LocalPlayer
+local Mouse = LocalPlayer:GetMouse()
+local Camera = workspace.CurrentCamera
+
+local cheat = {
+    Library = Library,
+    Toggles = Toggles,
+    Options = Options,
+    ThemeManager = ThemeManager,
+    SaveManager = SaveManager,
+    connections = {
+        heartbeats = {},
+        renderstepped = {}
+    },
+    drawings = {},
+    hooks = {}
+}
+
+cheat.utility = {}
+cheat.utility.new_heartbeat = function(func)
+    local obj = {}
+    cheat.connections.heartbeats[func] = func
+    function obj:Disconnect()
+        if func then
+            cheat.connections.heartbeats[func] = nil
+            func = nil
+        end
+    end
+    return obj
+end
+
+cheat.utility.new_renderstepped = function(func)
+    local obj = {}
+    cheat.connections.renderstepped[func] = func
+    function obj:Disconnect()
+        if func then
+            cheat.connections.renderstepped[func] = nil
+            func = nil
+        end
+    end
+    return obj
+end
+
+cheat.utility.new_drawing = function(drawobj, args)
+    local obj = Drawing.new(drawobj)
+    for i, v in pairs(args) do
+        obj[i] = v
+    end
+    cheat.drawings[obj] = obj
+    return obj
+end
+
+cheat.utility.new_hook = function(f, newf, usecclosure)
+    if usecclosure then
+        local old; old = hookfunction(f, newcclosure(function(...)
+            return newf(old, ...)
+        end))
+        cheat.hooks[f] = old
+        return old
+    else
+        local old; old = hookfunction(f, function(...)
+            return newf(old, ...)
+        end)
+        cheat.hooks[f] = old
+        return old
+    end
+end
+
+local connection; connection = RunService.Heartbeat:Connect(function(delta)
+    for _, func in pairs(cheat.connections.heartbeats) do
+        func(delta)
+    end
+end)
+
+local connection1; connection1 = RunService.RenderStepped:Connect(function(delta)
+    for _, func in pairs(cheat.connections.renderstepped) do
+        func(delta)
+    end
+end)
+
+cheat.utility.unload = function()
+    connection:Disconnect()
+    connection1:Disconnect()
+    for key, _ in pairs(cheat.connections.heartbeats) do
+        cheat.connections.heartbeats[key] = nil
+    end
+    for key, _ in pairs(cheat.connections.renderstepped) do
+        cheat.connections.renderstepped[key] = nil
+    end
+    for _, drawing in pairs(cheat.drawings) do
+        drawing:Remove()
+        cheat.drawings[_] = nil
+    end
+    for hooked, original in pairs(cheat.hooks) do
+        if type(original) == "function" then
+            hookfunction(hooked, clonefunction(original))
+        else
+            hookmetamethod(original["instance"], original["metamethod"], clonefunction(original["func"]))
+        end
+    end
+end
+
+local Tabs = {
+    Combat = Window:AddTab("Combat", "sword"),
+    Visuals = Window:AddTab("Visuals", "eye"),
+    Misc = Window:AddTab("Nothing", "settings"),
+    Config = Window:AddTab("Config", "save"),
+}
+
+local CombatGroups = {
+    Aimbot = Tabs.Combat:AddLeftTabbox(),
+}
+
+local VisualsGroups = {
+    PlayerESP = Tabs.Visuals:AddLeftTabbox(),
+    Watermark = Tabs.Visuals:AddRightTabbox(),
+}
+
+local MiscGroups = {
+    Movement = Tabs.Misc:AddLeftTabbox(),
+    Other = Tabs.Misc:AddRightTabbox(),
+}
+
+cheat.EspLibrary = {}
+do
+    local esp_table = {}
+    local workspace = cloneref and cloneref(game:GetService("Workspace")) or game:GetService("Workspace")
+    local rservice = cloneref and cloneref(game:GetService("RunService")) or game:GetService("RunService")
+    local plrs = cloneref and cloneref(game:GetService("Players")) or game:GetService("Players")
+    local lplr = plrs.LocalPlayer
+    local container = Instance.new("Folder", game:GetService("CoreGui").RobloxGui)
+    
+    esp_table = {
+        __loaded = false,
+        main_settings = {
+            textSize = 13,
+            textFont = Drawing.Fonts.Monospace,
+            distancelimit = false,
+            maxdistance = 200,
+            useteamcolor = false,
+            teamcheck = false,
+            sleepcheck = false,
+            simplecalc = false
+        },
+        main_object_settings = {
+            textSize = 15,
+            textFont = Drawing.Fonts.Monospace,
+            distancelimit = false,
+            maxdistance = 200,
+            useteamcolor = false,
+            teamcheck = false,
+            sleepcheck = false,
+            allowed = {}
+        },
+        settings = {
+            enemy = {
+                enabled = false,
+                box = false,
+                box_fill = false,
+                realname = false,
+                dist = false,
+                weapon = false,
+                box_outline = false,
+                realname_outline = false,
+                dist_outline = false,
+                weapon_outline = false,
+                box_color = { Color3.new(1, 1, 1), 1 },
+                box_fill_color = { Color3.new(1, 0, 0), 0.3 },
+                realname_color = { Color3.new(1, 1, 1), 1 },
+                dist_color = { Color3.new(1, 1, 1), 1 },
+                weapon_color = { Color3.new(1, 1, 1), 1 },
+                box_outline_color = { Color3.new(), 1 },
+                realname_outline_color = Color3.new(),
+                dist_outline_color = Color3.new(),
+                weapon_outline_color = Color3.new(),
+                chams = false,
+                chams_visible_only = false,
+                chams_fill_color = { Color3.new(1, 1, 1), 0.5 },
+                chamsoutline_color = { Color3.new(1, 1, 1), 0 }
+            },
+            object = {
+                enabled = false,
+                realname = false,
+                realname_outline = false,
+                realname_color = { Color3.new(1, 1, 1), 1 },
+                realname_outline_color = Color3.new(),
+                chams = false,
+                chams_visible_only = false,
+                chams_fill_color = { Color3.new(1, 1, 1), 0.5 },
+                chamsoutline_color = { Color3.new(1, 1, 1), 0 }
+            }
+        }
+    }
+    
+    local loaded_plrs = {}
+    local camera = workspace.CurrentCamera
+
+    local VERTICES = {
+        Vector3.new(-1, -1, -1),
+        Vector3.new(-1, 1, -1),
+        Vector3.new(-1, 1, 1),
+        Vector3.new(-1, -1, 1),
+        Vector3.new(1, -1, -1),
+        Vector3.new(1, 1, -1),
+        Vector3.new(1, 1, 1),
+        Vector3.new(1, -1, 1)
+    }
+    
+    local esp = {}
+    esp.create_obj = function(type, args)
+        local obj = Drawing.new(type)
+        for i, v in args do
+            obj[i] = v
+        end
+        return obj
+    end
+    
+    local function isBodyPart(name)
+        return name == "Head" or name:find("Torso") or name:find("Leg") or name:find("Arm")
+    end
+    
+    local function getBoundingBox(parts)
+        local min, max
+        for i = 1, #parts do
+            local part = parts[i]
+            local cframe, size = part.CFrame, part.Size
+            min = min and min:Min((cframe - size * 0.5).Position) or (cframe - size * 0.5).Position
+            max = max and max:Max((cframe + size * 0.5).Position) or (cframe + size * 0.5).Position
+        end
+        local center = (min + max) * 0.5
+        local front = Vector3.new(center.X, center.Y, max.Z)
+        return CFrame.new(center, front), max - min
+    end
+    
+    local function worldToScreen(world)
+        local screen, inBounds = camera:WorldToViewportPoint(world)
+        return Vector2.new(screen.X, screen.Y), inBounds, screen.Z
+    end
+    
+    local function calculateCorners(cframe, size)
+        local corners = {}
+        for i = 1, #VERTICES do
+            corners[i] = worldToScreen((cframe + size * 0.5 * VERTICES[i]).Position)
+        end
+        local min = Vector2.new(math.huge, math.huge)
+        local max = Vector2.new(-math.huge, -math.huge)
+        for _, corner in pairs(corners) do
+            min = Vector2.new(math.min(min.X, corner.X), math.min(min.Y, corner.Y))
+            max = Vector2.new(math.max(max.X, corner.X), math.max(max.Y, corner.Y))
+        end
+        return {
+            corners = corners,
+            topLeft = Vector2.new(math.floor(min.X), math.floor(min.Y)),
+            topRight = Vector2.new(math.floor(max.X), math.floor(min.Y)),
+            bottomLeft = Vector2.new(math.floor(min.X), math.floor(max.Y)),
+            bottomRight = Vector2.new(math.floor(max.X), math.floor(max.Y))
+        }
+    end
+
+    local function calculateCornersSimple(head, hrp)
+        local head_position = worldToScreen(head.Position - Vector3.yAxis * 0.5)
+        local leg_position = worldToScreen(hrp.Position - Vector3.yAxis * 3.5)
+        local headx, heady = head_position.X, head_position.Y
+        local legx, legy = leg_position.X, leg_position.Y
+        local height = legy - heady
+        local width = height / 3.6
+        return {
+            topLeft = Vector2.new(headx - width, heady),
+            topRight = Vector2.new(headx - width, legy),
+            bottomLeft = Vector2.new(headx + width, heady),
+            bottomRight = Vector2.new(headx + width, legy)
+        }
+    end
+
+    local enttiyidentification = {}
+    local entities = game:GetService("ReplicatedStorage"):FindFirstChild("Shared") and game:GetService("ReplicatedStorage").Shared:FindFirstChild("entities")
+    if entities then
+        for i, v in entities:GetChildren() do
+            local model = v:FindFirstChild("Model")
+            if model and model.PrimaryPart then
+                enttiyidentification[v.Name] = {
+                    CollisionGroup = model.PrimaryPart.CollisionGroup,
+                    Material = model.PrimaryPart.Material,
+                    Color = model.PrimaryPart.Color
+                }
+            end
+        end
+    end
+    
+    local function identify_model(model)
+        if model.ClassName ~= "Model" then return false, false end
+        if model:FindFirstChildOfClass("MeshPart") and model:FindFirstChildOfClass("MeshPart").MeshId == "rbxassetid://12939036056" then
+            if #model:GetChildren() == 1 then
+                return "Stone", model:GetChildren()[1]
+            else
+                for _, part in model:GetChildren() do
+                    if part.Color == Color3.fromRGB(248, 248, 248) then
+                        return "Nitrate", part
+                    elseif part.Color == Color3.fromRGB(199, 172, 120) then
+                        return "Iron", part
+                    end
+                end
+            end
+        end
+        if not model.PrimaryPart then return end
+        local primpart = model.PrimaryPart
+        for name, entity in enttiyidentification do
+            if entity.Color == primpart.Color and entity.Material == primpart.Material and entity.CollisionGroup == primpart.CollisionGroup then
+                return name, primpart
+            end
+        end
+        return false, false
+    end
+
+    local function deepcopy(original)
+        local copy = {}
+        for key, value in original do
+            copy[key] = type(value) == "table" and deepcopy(value) or value
+        end
+        return copy
+    end
+
+    local function create_esp(model)
+        if model and model:FindFirstChild("Head") and model:FindFirstChild("LowerTorso") then
+            local settings = esp_table.settings.enemy
+            loaded_plrs[model] = {
+                obj = {
+                    box_fill = esp.create_obj("Square", { Filled = true, Visible = false }),
+                    box_outline = esp.create_obj("Square", { Filled = false, Thickness = 3, Visible = false, ZIndex = -1 }),
+                    box = esp.create_obj("Square", { Filled = false, Thickness = 1, Visible = false }),
+                    realname = esp.create_obj("Text", { Center = true, Visible = false }),
+                    dist = esp.create_obj("Text", { Center = true, Visible = false }),
+                    weapon = esp.create_obj("Text", { Center = true, Visible = false }),
+                },
+                esp = {
+                    current_gun = "",
+                    corners = nil,
+                    head = nil,
+                    character = nil
+                },
+                chams_object = Instance.new("Highlight", container),
+            }
+
+            local character = model
+            local head = character:FindFirstChild("Head")
+            local lowertorso = character:FindFirstChild("LowerTorso")
+
+            local plr = loaded_plrs[model]
+            local obj = plr.obj
+            local cham = plr.chams_object
+            local box = obj.box
+            local box_outline = obj.box_outline
+            local box_fill = obj.box_fill
+            local realname = obj.realname
+            local dist = obj.dist
+            local weapon = obj.weapon
+
+            local main_settings = deepcopy(esp_table.main_settings)
+            local settings = deepcopy(esp_table.settings.enemy)
+            local setvis_cache = false
+
+            function plr:forceupdate()
+                main_settings = deepcopy(esp_table.main_settings)
+                settings = deepcopy(esp_table.settings.enemy)
+
+                cham.DepthMode = settings.chams_visible_only and Enum.HighlightDepthMode.Occluded or not settings.chams_visible_only and Enum.HighlightDepthMode.AlwaysOnTop
+                cham.FillColor = settings.chams_fill_color[1]
+                cham.FillTransparency = settings.chams_fill_color[2]
+                cham.OutlineColor = settings.chamsoutline_color[1]
+                cham.OutlineTransparency = settings.chamsoutline_color[2]
+
+                box.Transparency = settings.box_color[2]
+                box.Color = settings.box_color[1]
+                box_outline.Transparency = settings.box_outline_color[2]
+                box_outline.Color = settings.box_outline_color[1]
+                box_fill.Color = settings.box_fill_color[1]
+                box_fill.Transparency = settings.box_fill_color[2]
+
+                realname.Size = main_settings.textSize
+                realname.Font = main_settings.textFont
+                realname.Color = settings.realname_color[1]
+                realname.Outline = settings.realname_outline
+                realname.OutlineColor = settings.realname_outline_color
+                realname.Transparency = settings.realname_color[2]
+
+                dist.Size = main_settings.textSize
+                dist.Font = main_settings.textFont
+                dist.Color = settings.dist_color[1]
+                dist.Outline = settings.dist_outline
+                dist.OutlineColor = settings.dist_outline_color
+                dist.Transparency = settings.dist_color[2]
+
+                weapon.Size = main_settings.textSize
+                weapon.Font = main_settings.textFont
+                weapon.Color = settings.weapon_color[1]
+                weapon.Outline = settings.weapon_outline
+                weapon.OutlineColor = settings.weapon_outline_color
+                weapon.Transparency = settings.weapon_color[2]
+
+                cham.Enabled = setvis_cache
+                box.Visible = setvis_cache
+                box_outline.Visible = setvis_cache
+                box_fill.Visible = setvis_cache
+                realname.Visible = setvis_cache
+                dist.Visible = setvis_cache
+                weapon.Visible = setvis_cache
+            end
+
+            function plr:togglevis(bool)
+                if setvis_cache ~= bool then
+                    setvis_cache = bool
+                    if not bool then
+                        for _, v in obj do v.Visible = false end
+                    else
+                        cham.Enabled = settings.chams
+                        box.Visible = settings.box
+                        box_outline.Visible = settings.box_outline
+                        box_fill.Visible = settings.box_fill
+                        realname.Visible = settings.realname
+                        dist.Visible = settings.dist
+                        weapon.Visible = settings.weapon
+                    end
+                end
+            end
+
+            plr.connection = cheat.utility.new_renderstepped(function(delta)
+                if not (settings.enabled and head and character) then
+                    return plr:togglevis(false)
+                end
+                local _, onScreen = worldToScreen(head.Position)
+                if not onScreen then
+                    return plr:togglevis(false)
+                end
+
+                local distance = (camera.CFrame.p - head.Position).Magnitude
+
+                local corners
+                if main_settings.simplecalc then
+                    corners = calculateCornersSimple(head, lowertorso)
+                else
+                    local cache = {}
+                    local children = character:GetChildren()
+                    for i = 1, #children do
+                        local part = children[i]
+                        if part:IsA("BasePart") and isBodyPart(part.Name) then
+                            table.insert(cache, part)
+                        end
+                    end
+                    corners = calculateCorners(getBoundingBox(cache))
+                end
+
+                if not corners then
+                    return plr:togglevis(false)
+                end
+
+                plr:togglevis(true)
+
+                cham.Adornee = character
+                do
+                    local pos = corners.topLeft
+                    local size = corners.bottomRight - corners.topLeft
+                    box.Position = pos
+                    box.Size = size
+                    box_outline.Position = pos + Vector2.one
+                    box_outline.Size = size - Vector2.one
+                    box_fill.Position = pos
+                    box_fill.Size = size
+                end
+
+                do
+                    realname.Text = "Player"
+                    realname.Position = (corners.topLeft + corners.topRight) * 0.5 -
+                        Vector2.yAxis * realname.TextBounds.Y - Vector2.new(0, 2)
+                end
+
+                do
+                    local bottom = (corners.bottomLeft + corners.bottomRight) * 0.5
+                    dist.Text = tostring(math.round(distance)) .. " studs"
+                    dist.Position = bottom
+                    weapon.Text = "Nothing"
+                    weapon.Position = bottom + (dist.Visible and Vector2.yAxis * dist.TextBounds.Y - Vector2.new(0, 2) or Vector2.zero)
+                end
+            end)
+
+            plr:forceupdate()
+        else
+            local espname, mainpart = identify_model(model)
+            if not (espname and mainpart) then return end
+            loaded_plrs[model] = {
+                obj = {
+                    name = esp.create_obj("Text", { Center = true, Visible = false, Text = espname }),
+                }
+            }
+            local plr = loaded_plrs[model]
+            local obj = plr.obj
+
+            local realname = obj.name
+
+            local main_settings = deepcopy(esp_table.main_object_settings)
+            local settings = deepcopy(esp_table.settings.object)
+            local allowedobjs = deepcopy(main_settings.allowed)
+
+            local setvis_cache = false
+
+            function plr:forceupdate()
+                main_settings = deepcopy(esp_table.main_object_settings)
+                settings = deepcopy(esp_table.settings.object)
+                allowedobjs = deepcopy(main_settings.allowed)
+                realname.Size = main_settings.textSize
+                realname.Font = main_settings.textFont
+                realname.Color = settings.realname_color[1]
+                realname.Outline = settings.realname_outline
+                realname.OutlineColor = settings.realname_outline_color
+                realname.Transparency = settings.realname_color[2]
+            end
+
+            function plr:togglevis(bool)
+                if setvis_cache ~= bool then
+                    for _, v in obj do v.Visible = bool end
+                    setvis_cache = bool
+                end
+            end
+
+            plr.connection = cheat.utility.new_heartbeat(function(delta)
+                local plr = loaded_plrs[model]
+                if not (settings.enabled and mainpart and allowedobjs[espname]) then
+                    return plr:togglevis(false)
+                end
+                local position, onscreen = worldToScreen(mainpart.Position)
+                if not onscreen then
+                    return plr:togglevis(false)
+                end
+                plr:togglevis(true)
+                realname.Position = position
+            end)
+
+            plr:forceupdate()
+        end
+    end
+    
+    local function destroy_esp(model)
+        local plr_object = loaded_plrs[model]
+        if not plr_object then return end
+        plr_object.connection:Disconnect()
+        for i, v in plr_object.obj do
+            v:Remove()
+        end
+        if plr_object.chams_object then
+            plr_object.chams_object:Destroy()
+        end
+        loaded_plrs[model] = nil
+    end
+    
+    function esp_table.load()
+        assert(not esp_table.__loaded, "[ESP] already loaded")
+        for i, v in next, workspace:GetChildren() do
+            create_esp(v)
+        end
+        esp_table.playerAdded = workspace.ChildAdded:Connect(create_esp)
+        esp_table.playerRemoving = workspace.ChildRemoved:Connect(destroy_esp)
+        esp_table.__loaded = true
+    end
+    
+    function esp_table.unload()
+        assert(esp_table.__loaded, "[ESP] not loaded yet")
+        for i, v in next, workspace:GetChildren() do
+            destroy_esp(v)
+        end
+        esp_table.playerAdded:Disconnect()
+        esp_table.playerRemoving:Disconnect()
+        esp_table.__loaded = false
+    end
+    
+    function esp_table.icaca()
+        for _, v in loaded_plrs do
+            task.spawn(function() v:forceupdate() end)
+        end
+    end
+
+    cheat.EspLibrary = esp_table
+end
+
+do
+    local validcharacters = {}
+    local hbc, original_size, hbsize = nil, Vector3.new(2.4, 2.4, 2.4), Vector3.new(0.5, 1, 0.5)
+    local hitboxheadsizex, hitboxheadsizey, hitboxheadtransparency, cancollide = 2.4, 2.4, 0.5, false
+    
+    local function addtovc(obj)
+        if not obj then return end
+        if not obj:FindFirstChild("Head") and not obj:FindFirstChild("LowerTorso") then return end
+        validcharacters[obj] = obj
+    end
+
+    local function removefromvc(obj)
+        if not validcharacters[obj] then return end
+        validcharacters[obj] = nil
+    end
+
+    for i, v in next, workspace:GetChildren() do addtovc(v) end
+    workspace.ChildAdded:Connect(addtovc)
+    workspace.ChildRemoved:Connect(removefromvc)
+
+    local hbb = CombatGroups.Aimbot:AddTab("Hitbox")
+    hbb:AddToggle("HitboxEnabled", {
+        Text = "Hitbox Expander",
+        Default = false,
+        Callback = function(value)
+            if hbc then hbc:Disconnect() end
+            if value then
+                hbc = cheat.utility.new_heartbeat(function()
+                    local trans = hitboxheadtransparency
+                    for i, v in validcharacters do
+                        local primpart = v and v:FindFirstChild("Head")
+                        if primpart then
+                            primpart.Size = hbsize
+                            primpart.Transparency = trans
+                            primpart.CanCollide = cancollide
+                        end
+                    end
+                end)
+            else
+                if hbc then hbc:Disconnect() end
+                for i, v in validcharacters do
+                    local primpart = v and v:FindFirstChild("Head")
+                    if primpart then
+                        primpart.Size = original_size
+                        primpart.Transparency = 0
+                        primpart.CanCollide = true
+                    end
+                end
+            end
+        end
+    })
+    hbb:AddToggle("HitboxCanCollide", {
+        Text = "Can Collide",
+        Default = false,
+        Callback = function(v) cancollide = v end
+    })
+    hbb:AddSlider("HitboxSizeX", {
+        Text = "Size X",
+        Default = 2.4,
+        Min = 1,
+        Max = 5.6,
+        Rounding = 1,
+        Compact = false,
+        Callback = function(State)
+            hitboxheadsizex = State
+            hbsize = Vector3.new(hitboxheadsizex, hitboxheadsizey, hitboxheadsizex)
+        end
+    })
+    hbb:AddSlider("HitboxSizeY", {
+        Text = "Size Y",
+        Default = 2.4,
+        Min = 1,
+        Max = 5.7,
+        Rounding = 1,
+        Compact = false,
+        Callback = function(State)
+            hitboxheadsizey = State
+            hbsize = Vector3.new(hitboxheadsizex, hitboxheadsizey, hitboxheadsizex)
+        end
+    })
+end
+
+do
+    local espb = VisualsGroups.PlayerESP:AddTab("Player ESP")
+    local es = cheat.EspLibrary.settings.enemy
+    
+    espb:AddToggle("ESPSimpleCalc", {
+        Text = "Simpler Box",
+        Default = false,
+        Callback = function(first)
+            cheat.EspLibrary.main_settings.simplecalc = first
+            cheat.EspLibrary.icaca()
+        end
+    })
+    espb:AddToggle("ESPSwitch", {
+        Text = "Enable ESP",
+        Default = false,
+        Callback = function(first)
+            es.enabled = first
+            cheat.EspLibrary.icaca()
+        end
+    })
+    
+    espb:AddToggle("ESPBox", {
+        Text = "Box ESP",
+        Default = false,
+        Callback = function(first)
+            es.box = first
+            cheat.EspLibrary.icaca()
+        end
+    }):AddColorPicker("ESPBoxColor", {
+        Default = Color3.new(1, 1, 1),
+        Title = "Box Color",
+        Transparency = 0,
+        Callback = function(Value)
+            es.box_color[1] = Value
+            cheat.EspLibrary.icaca()
+        end
+    })
+    
+    espb:AddToggle("ESPBoxFill", {
+        Text = "Box Fill",
+        Default = false,
+        Callback = function(first)
+            es.box_fill = first
+            cheat.EspLibrary.icaca()
+        end
+    }):AddColorPicker("ESPBoxFillColor", {
+        Default = Color3.new(1, 1, 1),
+        Title = "Box Fill Color",
+        Transparency = 0,
+        Callback = function(Value)
+            es.box_fill_color[1] = Value
+            cheat.EspLibrary.icaca()
+        end
+    })
+    
+    espb:AddToggle("ESPOutlineBox", {
+        Text = "Box Outline",
+        Default = false,
+        Callback = function(first)
+            es.box_outline = first
+            cheat.EspLibrary.icaca()
+        end
+    }):AddColorPicker("ESPBoxOutlineColor", {
+        Default = Color3.new(),
+        Title = "Box Outline Color",
+        Transparency = 0,
+        Callback = function(Value)
+            es.box_outline_color[1] = Value
+            cheat.EspLibrary.icaca()
+        end
+    })
+    
+    espb:AddToggle("ESPRealName", {
+        Text = "Name ESP",
+        Default = false,
+        Callback = function(first)
+            es.realname = first
+            cheat.EspLibrary.icaca()
+        end
+    }):AddColorPicker("ESPRealNameColor", {
+        Default = Color3.new(1, 1, 1),
+        Title = "Name Color",
+        Transparency = 0,
+        Callback = function(Value)
+            es.realname_color[1] = Value
+            cheat.EspLibrary.icaca()
+        end
+    })
+    
+    espb:AddToggle("ESPRealNameOutline", {
+        Text = "Name Outline",
+        Default = false,
+        Callback = function(first)
+            es.realname_outline = first
+            cheat.EspLibrary.icaca()
+        end
+    }):AddColorPicker("ESPRealNameOutlineColor", {
+        Default = Color3.new(),
+        Title = "Name Outline Color",
+        Transparency = 0,
+        Callback = function(Value)
+            es.realname_outline_color = Value
+            cheat.EspLibrary.icaca()
+        end
+    })
+    
+    espb:AddToggle("ESPDistance", {
+        Text = "Distance ESP",
+        Default = false,
+        Callback = function(first)
+            es.dist = first
+            cheat.EspLibrary.icaca()
+        end
+    }):AddColorPicker("ESPDistanceColor", {
+        Default = Color3.new(1, 1, 1),
+        Title = "Distance Color",
+        Transparency = 0,
+        Callback = function(Value)
+            es.dist_color[1] = Value
+            cheat.EspLibrary.icaca()
+        end
+    })
+    
+    espb:AddToggle("ESPDistanceOutline", {
+        Text = "Distance Outline",
+        Default = false,
+        Callback = function(first)
+            es.dist_outline = first
+            cheat.EspLibrary.icaca()
+        end
+    }):AddColorPicker("ESPDistanceOutlineColor", {
+        Default = Color3.new(),
+        Title = "Distance Outline Color",
+        Transparency = 0,
+        Callback = function(Value)
+            es.dist_outline_color = Value
+            cheat.EspLibrary.icaca()
+        end
+    })
+    
+    espb:AddToggle("ESPWeapon", {
+        Text = "Weapon ESP",
+        Default = false,
+        Callback = function(first)
+            es.weapon = first
+            cheat.EspLibrary.icaca()
+        end
+    }):AddColorPicker("ESPWeaponColor", {
+        Default = Color3.new(1, 1, 1),
+        Title = "Weapon Color",
+        Transparency = 0,
+        Callback = function(Value)
+            es.weapon_color[1] = Value
+            cheat.EspLibrary.icaca()
+        end
+    })
+    
+    espb:AddToggle("ESPWeaponOutline", {
+        Text = "Weapon Outline",
+        Default = false,
+        Callback = function(first)
+            es.weapon_outline = first
+            cheat.EspLibrary.icaca()
+        end
+    })
+end
+
+do
+    local enabled, dynamic = false, false
+    local color1, color2 = Color3.new(1,1,1), Color3.new()
+    local canuseimages = false
+    
+    local watermarktab = VisualsGroups.Watermark:AddTab("Watermark")
+    local watermarktoggle = watermarktab:AddToggle("WatermarkEnabled", {
+        Text = "Enabled",
+        Default = false,
+        Callback = function(first)
+            enabled = first
+        end
+    })
+    watermarktoggle:AddColorPicker("WatermarkColor1", {
+        Default = Color3.new(),
+        Title = "Color Left",
+        Transparency = 0,
+        Callback = function(Value)
+            color1 = Value
+            if not canuseimages then color2 = Value end
+        end
+    })
+    if canuseimages then
+        watermarktoggle:AddColorPicker("WatermarkColor2", {
+            Default = Color3.new(),
+            Title = "Color Right",
+            Transparency = 0,
+            Callback = function(Value)
+                color2 = Value
+            end
+        })
+    end
+    
+    local leftcolor, rightcolor, watertext = 
+        Color3.new(0.000000, 0.666667, 0.333333), 
+        Color3.new(0.349020, 0.000000, 1.000000),
+        "OpiumWare Legit | FPS: 60"
+    local waterpos = Vector2.new(10, 10)
+    
+    local text = cheat.utility.new_drawing("Text", {
+        ZIndex = 4,
+        Visible = true,
+        Transparency = 1,
+        Position = waterpos + Vector2.new(6, 5),
+        Color = Color3.new(41, 41, 41),
+        Outline = true,
+        OutlineColor = Color3.new(),
+        Font = 0,
+        Size = 14,
+        Text = watertext
+    })
+    
+    local gradr, gradl = cheat.utility.new_drawing(canuseimages and "Image" or "Square", {
+        ZIndex = 2,
+        Visible = true,
+        Transparency = 1,
+        Position = waterpos,
+        Size = Vector2.new(text.TextBounds.X + 10, text.TextBounds.Y + 10),
+        Color = rightcolor
+    }), cheat.utility.new_drawing(canuseimages and "Image" or "Square", {
+        ZIndex = 2,
+        Visible = true,
+        Transparency = 1,
+        Position = waterpos,
+        Size = Vector2.new(text.TextBounds.X + 10, text.TextBounds.Y + 10),
+        Color = leftcolor
+    })
+    
+    local gradbackground = cheat.utility.new_drawing("Square", {
+        ZIndex = 1,
+        Visible = true,
+        Transparency = 1,
+        Position = waterpos,
+        Size = Vector2.new(text.TextBounds.X + 10, text.TextBounds.Y + 10),
+        Color = leftcolor:Lerp(rightcolor, 0.5),
+        Filled = true
+    })
+    
+    local textbackground = cheat.utility.new_drawing("Square", {
+        ZIndex = 0,
+        Visible = true,
+        Transparency = 0,
+        Position = waterpos + Vector2.new(2, 2),
+        Size = Vector2.new(text.TextBounds.X + 6, text.TextBounds.Y + 6),
+        Color = Color3.new(0,0,0),
+        Filled = true,
+        Thickness = 1,
+    })
+    
+    local hue1, hue2, fpstimer, fps, finalfps = 0, 0.15, tick(), 0, 60
+    
+    cheat.utility.new_renderstepped(function(delta)
+        fps = fps + 1
+        if fpstimer + 1 <= tick() then
+            fpstimer = tick()
+            finalfps = fps
+            fps = 0
+        end
+        
+        hue1, hue2 = tick() % 1, tick() % 1 + 0.15
+        if hue1 >= 1 then hue1 = 0 end
+        if hue2 >= 1 then hue2 = 0 end
+        
+        rightcolor = dynamic and Color3.fromHSV(hue1, 1, 1) or color2
+        leftcolor = dynamic and Color3.fromHSV(hue2, 1, 1) or color1
+        
+        watertext = ("OpiumWare Legit %s | %s | %s | %s FPS"):format(
+            OpiumWare.Version, 
+            OpiumWare.ShortName, 
+            os.date("%b %d %Y"), 
+            tostring(finalfps)
+        )
+        
+        gradr.Color = rightcolor
+        gradl.Color = leftcolor
+        gradbackground.Color = gradr.Color:Lerp(gradl.Color, 0.5)
+        
+        textbackground.Size = Vector2.new(text.TextBounds.X + 7, text.TextBounds.Y + 6)
+        textbackground.Position = waterpos + Vector2.new(2, 2)
+        gradbackground.Size = Vector2.new(text.TextBounds.X + 11, text.TextBounds.Y + 10)
+        gradbackground.Position = waterpos
+        gradl.Position = waterpos
+        gradl.Size = Vector2.new(text.TextBounds.X + 11, text.TextBounds.Y + 10)
+        gradr.Position = waterpos
+        gradr.Size = Vector2.new(text.TextBounds.X + 11, text.TextBounds.Y + 10)
+        text.Position = waterpos + Vector2.new(6, 5)
+        text.Text = watertext
+
+        text.Visible = enabled
+        gradl.Visible = enabled
+        gradr.Visible = enabled
+        gradbackground.Visible = enabled
+        textbackground.Visible = enabled
+    end)
+end
+
+local MenuGroup = Tabs.Config:AddLeftGroupbox("Menu Settings", "wrench")
+
+MenuGroup:AddToggle("KeybindMenuOpen", {
+    Default = Library.KeybindFrame.Visible,
+    Text = "Open Keybind Menu",
+    Callback = function(value)
+        Library.KeybindFrame.Visible = value
+    end,
+})
+
+MenuGroup:AddToggle("ShowCustomCursor", {
+    Text = "Custom Cursor",
+    Default = true,
+    Callback = function(Value)
+        Library.ShowCustomCursor = Value
+    end,
+})
+
+MenuGroup:AddDropdown("NotificationSide", {
+    Values = { "Left", "Right" },
+    Default = "Right",
+    Text = "Notification Side",
+    Callback = function(Value)
+        Library:SetNotifySide(Value)
+    end,
+})
+
+MenuGroup:AddDropdown("DPIDropdown", {
+    Values = { "50%", "75%", "100%", "125%", "150%", "175%", "200%" },
+    Default = "100%",
+    Text = "DPI Scale",
+    Callback = function(Value)
+        Value = Value:gsub("%%", "")
+        local DPI = tonumber(Value)
+        Library:SetDPIScale(DPI)
+    end,
+})
+
+MenuGroup:AddDivider()
+MenuGroup:AddLabel("Menu Bind")
+    :AddKeyPicker("MenuKeybind", { 
+        Default = "RightShift", 
+        NoUI = true, 
+        Text = "Menu keybind" 
+    })
+
+MenuGroup:AddButton({
+    Text = "Unload",
+    Func = function()
+        Library:Unload()
+    end
+})
+
+Library.ToggleKeybind = Options.MenuKeybind
+
+ThemeManager:SetLibrary(Library)
+SaveManager:SetLibrary(Library)
+
+SaveManager:IgnoreThemeSettings()
+SaveManager:SetIgnoreIndexes({ "MenuKeybind" })
+
+ThemeManager:SetFolder("OpiumWare")
+SaveManager:SetFolder("OpiumWare")
+
+SaveManager:BuildConfigSection(Tabs.Config)
+ThemeManager:ApplyToTab(Tabs.Config)
+
+cheat.EspLibrary.load()
+
+SaveManager:LoadAutoloadConfig()
